@@ -9,6 +9,7 @@ import { subscribeSaving } from "@/lib/saving";
 const NAV = [
   { href: "/today", label: "Today", match: ["/today", "/day"] },
   { href: "/week", label: "Week", match: ["/week"] },
+  { href: "/calendar", label: "Calendar", match: ["/calendar"] },
   { href: "/ideas", label: "Ideas", match: ["/ideas"] },
   { href: "/sketches", label: "Sketches", match: ["/sketches"] },
   { href: "/history", label: "History", match: ["/history"] },

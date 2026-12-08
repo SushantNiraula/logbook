@@ -2,6 +2,7 @@
 
 import { sb, uid } from "./supabase";
 import {
+  type CalEvent,
   emptyDay,
   emptySlot,
   emptyWeek,
@@ -226,9 +227,29 @@ export async function deleteFile(f: FileRow): Promise<void> {
   check(await sb().from("files").delete().eq("id", f.id));
 }
 
+// ---------------------------------------------------------------- calendar events
+export async function listEvents(from: string, to: string): Promise<CalEvent[]> {
+  return check(
+    await sb().from("events").select("*").gte("date", from).lte("date", to).order("date").order("start_time", { nullsFirst: true }),
+  ) as CalEvent[];
+}
+
+export async function createEvent(e: Partial<CalEvent> & { date: string }): Promise<CalEvent> {
+  const user_id = await uid();
+  return (check(await sb().from("events").insert({ user_id, ...e }).select("*")) as CalEvent[])[0];
+}
+
+export async function saveEvent(id: string, patch: Partial<CalEvent>): Promise<void> {
+  check(await sb().from("events").update(patch).eq("id", id));
+}
+
+export async function deleteEvent(id: string): Promise<void> {
+  check(await sb().from("events").delete().eq("id", id));
+}
+
 // ---------------------------------------------------------------- search & export
 export interface Hit {
-  kind: "idea" | "slot" | "day" | "file" | "sketch";
+  kind: "idea" | "slot" | "day" | "file" | "sketch" | "event";
   id: string;
   ref_date: string;
   title: string;
@@ -240,7 +261,7 @@ export async function search(q: string): Promise<Hit[]> {
 }
 
 export async function exportAll(): Promise<Blob> {
-  const tables = ["weeks", "days", "slots", "ideas", "inks", "sketch_links", "files"] as const;
+  const tables = ["weeks", "days", "slots", "ideas", "inks", "sketch_links", "events", "files"] as const;
   const out: Record<string, unknown> = { exported_at: new Date().toISOString(), version: 1 };
   for (const t of tables) out[t] = check(await sb().from(t).select("*"));
   return new Blob([JSON.stringify(out, null, 1)], { type: "application/json" });

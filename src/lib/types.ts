@@ -186,3 +186,30 @@ export const emptyWeek = (week_start: string): Week => ({
   review_decisions: "",
   review_checklist: {},
 });
+
+export type EventKind = "exam" | "meeting" | "appointment" | "deadline" | "travel" | "other";
+
+export interface CalEvent {
+  id: string;
+  title: string;
+  date: string;
+  start_time: string | null;
+  end_time: string | null;
+  kind: EventKind;
+  location: string;
+  notes: string;
+  created_by: "me" | "ai";
+}
+
+export const EVENT_KINDS: { k: EventKind; label: string; color: string }[] = [
+  { k: "exam", label: "Exam", color: "#dc2626" },
+  { k: "deadline", label: "Deadline", color: "#ea580c" },
+  { k: "meeting", label: "Meeting", color: "#2563eb" },
+  { k: "appointment", label: "Appointment", color: "#7c3aed" },
+  { k: "travel", label: "Travel", color: "#0891b2" },
+  { k: "other", label: "Other", color: "#6b7079" },
+];
+
+export function kindColor(k: EventKind): string {
+  return EVENT_KINDS.find((x) => x.k === k)?.color ?? "#6b7079";
+}

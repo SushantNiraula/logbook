@@ -6,10 +6,11 @@ import { useState } from "react";
 import Attachments from "./Attachments";
 import LinkedSketches from "./LinkedSketches";
 import { AutoInput, AutoText, Check, Chips, Loading, Section, useLoad } from "./ui";
-import { createIdea, loadDay, loadSlots, saveDay, saveSlot, slotsForDate } from "@/lib/data";
+import { createIdea, listEvents, loadDay, loadSlots, saveDay, saveSlot, slotsForDate } from "@/lib/data";
+import { bsLabel } from "@/lib/bs";
 import { addDays, pretty, today, weekStart } from "@/lib/dates";
 import { tracked } from "@/lib/saving";
-import { SLOTS, type Day, type ProofLabel, type Slot, type SlotKey, type SlotStatus } from "@/lib/types";
+import { kindColor, SLOTS, type CalEvent, type Day, type ProofLabel, type Slot, type SlotKey, type SlotStatus } from "@/lib/types";
 
 const SHUTDOWN = [
   ["filled", "Every slot filled (or —)"],
@@ -26,13 +27,18 @@ const PROOF_LABEL: Record<ProofLabel, string> = { M: "M measured", S: "S simulat
 export default function DayView({ date }: { date: string }) {
   const { data, error } = useLoad(
     async () => {
-      const [day, slots, prev] = await Promise.all([loadDay(date), loadSlots(date, date), loadDay(addDays(date, -1))]);
-      return { day, slots: slotsForDate(slots, date), carry: prev.tomorrow };
+      const [day, slots, prev, events] = await Promise.all([
+        loadDay(date),
+        loadSlots(date, date),
+        loadDay(addDays(date, -1)),
+        listEvents(date, addDays(date, 60)),
+      ]);
+      return { day, slots: slotsForDate(slots, date), carry: prev.tomorrow, events };
     },
     [date],
   );
   if (!data) return <Loading error={error} />;
-  return <DayBody key={date} date={date} initial={data.day} slots={data.slots} carry={data.carry} />;
+  return <DayBody key={date} date={date} initial={data.day} slots={data.slots} carry={data.carry} events={data.events} />;
 }
 
 function DayBody({
@@ -40,11 +46,13 @@ function DayBody({
   initial,
   slots: initialSlots,
   carry,
+  events,
 }: {
   date: string;
   initial: Day;
   slots: Record<SlotKey, Slot>;
   carry: string;
+  events: CalEvent[];
 }) {
   const router = useRouter();
   const [day, setDay] = useState(initial);
@@ -71,11 +79,14 @@ function DayBody({
         <Link className="btn-ghost" href={`/day/${addDays(date, -1)}`} aria-label="Previous day">←</Link>
         <h1 className="h1 flex-1 min-w-0">
           {pretty(date)} {isToday && <span className="text-accent text-base align-middle ml-1">today</span>}
+          <span className="block text-sm font-normal text-muted">{bsLabel(date)} · {bsLabel(date, true)}</span>
         </h1>
         {!isToday && <Link className="btn-ghost" href="/today">Today</Link>}
         <Link className="btn-ghost" href={`/week/${weekStart(date)}`}>Week plan</Link>
         <Link className="btn-ghost" href={`/day/${addDays(date, 1)}`} aria-label="Next day">→</Link>
       </div>
+
+      <EventsStrip date={date} events={events} />
 
       <Section title="Top 1 today" hint="the one result that makes today a win">
         <div className="flex items-start gap-3">
@@ -256,5 +267,27 @@ function SlotCard({
         <AutoInput label="Next →" value={slot.next} placeholder="One physical action, verb first" onSave={(v) => onPatch({ next: v })} />
       </div>
     </section>
+  );
+}
+
+function EventsStrip({ date, events }: { date: string; events: CalEvent[] }) {
+  const todays = events.filter((e) => e.date === date);
+  const next = events.find((e) => e.date > date && (e.kind === "exam" || e.kind === "deadline"));
+  if (!todays.length && !next) return null;
+  const days = next ? Math.round((new Date(next.date).getTime() - new Date(date).getTime()) / 864e5) : 0;
+  return (
+    <div className="card p-3 flex flex-wrap items-center gap-2 text-sm">
+      {todays.map((e) => (
+        <Link key={e.id} href="/calendar" className="chip text-white" style={{ background: kindColor(e.kind), borderColor: kindColor(e.kind) }}>
+          {e.start_time ? e.start_time.slice(0, 5) + " " : ""}
+          {e.title}
+        </Link>
+      ))}
+      {next && (
+        <Link href="/calendar" className="ml-auto font-semibold" style={{ color: kindColor(next.kind) }}>
+          {next.title} in {days} day{days === 1 ? "" : "s"}
+        </Link>
+      )}
+    </div>
   );
 }

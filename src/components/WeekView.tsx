@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { AutoInput, AutoText, Check, Loading, Section, useLoad } from "./ui";
-import { loadSlots, loadWeek, saveSlot, saveWeek } from "@/lib/data";
+import { listEvents, loadSlots, loadWeek, saveSlot, saveWeek } from "@/lib/data";
 import { sb } from "@/lib/supabase";
 import { addDays, dayName, short, today, weekDays, weekStart } from "@/lib/dates";
 import { tracked } from "@/lib/saving";
-import { emptySlot, PLAN_SLOTS, type Day, type Outcome, type Slot, type SlotKey, type Week } from "@/lib/types";
+import { emptySlot, kindColor, PLAN_SLOTS, type CalEvent, type Day, type Outcome, type Slot, type SlotKey, type Week } from "@/lib/types";
 
 const REVIEW = [
   ["capture", "Empty every Capture box (7 days)"],
@@ -22,21 +22,34 @@ export default function WeekView({ start }: { start: string }) {
   const end = addDays(start, 6);
   const { data, error } = useLoad(
     async () => {
-      const [week, slots, days] = await Promise.all([
+      const [week, slots, days, events] = await Promise.all([
         loadWeek(start),
         loadSlots(start, end),
         sb().from("days").select("*").gte("date", start).lte("date", end),
+        listEvents(start, end),
       ]);
       if (days.error) throw new Error(days.error.message);
-      return { week, slots, days: (days.data ?? []) as Day[] };
+      return { week, slots, days: (days.data ?? []) as Day[], events };
     },
     [start],
   );
   if (!data) return <Loading error={error} />;
-  return <WeekBody key={start} start={start} week={data.week} slots={data.slots} days={data.days} />;
+  return <WeekBody key={start} start={start} week={data.week} slots={data.slots} days={data.days} events={data.events} />;
 }
 
-function WeekBody({ start, week: w0, slots: s0, days }: { start: string; week: Week; slots: Slot[]; days: Day[] }) {
+function WeekBody({
+  start,
+  week: w0,
+  slots: s0,
+  days,
+  events,
+}: {
+  start: string;
+  week: Week;
+  slots: Slot[];
+  days: Day[];
+  events: CalEvent[];
+}) {
   const [week, setWeek] = useState(w0);
   const weekRef = useRef(w0);
   const [slots, setSlots] = useState(s0);
@@ -185,6 +198,14 @@ function WeekBody({ start, week: w0, slots: s0, days }: { start: string; week: W
                   <td className="align-top pt-2 pr-1">
                     <Link href={`/day/${d}`} className="font-bold hover:text-accent">{dayName(d)}</Link>
                     <div className="text-xs text-muted">{short(d)}{dayName(d) === "Sat" && " · off"}</div>
+                    {events
+                      .filter((e) => e.date === d)
+                      .map((e) => (
+                        <div key={e.id} className="text-[10px] leading-tight mt-1 rounded px-1 text-white truncate max-w-20" style={{ background: kindColor(e.kind) }} title={e.title}>
+                          {e.start_time ? e.start_time.slice(0, 5) + " " : ""}
+                          {e.title}
+                        </div>
+                      ))}
                     {clip && (
                       <button className="text-xs link mt-1" onClick={() => pasteDay(d)} title="Paste into this day's empty slots">⇣ day</button>
                     )}

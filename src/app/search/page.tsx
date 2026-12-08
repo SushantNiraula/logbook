@@ -5,7 +5,7 @@ import { useState } from "react";
 import { search, type Hit } from "@/lib/data";
 import { pretty } from "@/lib/dates";
 
-const KIND: Record<Hit["kind"], string> = { idea: "Idea", slot: "Slot", day: "Day", file: "File", sketch: "Sketch" };
+const KIND: Record<Hit["kind"], string> = { idea: "Idea", slot: "Slot", day: "Day", file: "File", sketch: "Sketch", event: "Event" };
 
 export default function SearchPage() {
   const [q, setQ] = useState("");
