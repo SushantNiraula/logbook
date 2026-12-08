@@ -58,6 +58,7 @@ function DayBody({
   const [day, setDay] = useState(initial);
   const [slots, setSlots] = useState(initialSlots);
   const isToday = date === today();
+  const logged = SLOTS.filter((d) => slots[d.key].did.trim() || slots[d.key].status === "done").length;
 
   function patchDay(p: Partial<Day>) {
     setDay((d) => ({ ...d, ...p }));
@@ -76,14 +77,17 @@ function DayBody({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Link className="btn-ghost" href={`/day/${addDays(date, -1)}`} aria-label="Previous day">←</Link>
+        <Link className="btn-ghost" href={`/day/${addDays(date, -1)}`} aria-label="Previous day" data-nav="prev">←</Link>
         <h1 className="h1 flex-1 min-w-0">
           {pretty(date)} {isToday && <span className="text-accent text-base align-middle ml-1">today</span>}
+          <span className="ml-2 align-middle text-sm font-semibold text-muted" aria-label={`${logged} of ${SLOTS.length} slots logged`}>
+            {logged}/{SLOTS.length} logged
+          </span>
           <span className="block text-sm font-normal text-muted">{bsLabel(date)} · {bsLabel(date, true)}</span>
         </h1>
         {!isToday && <Link className="btn-ghost" href="/today">Today</Link>}
         <Link className="btn-ghost" href={`/week/${weekStart(date)}`}>Week plan</Link>
-        <Link className="btn-ghost" href={`/day/${addDays(date, 1)}`} aria-label="Next day">→</Link>
+        <Link className="btn-ghost" href={`/day/${addDays(date, 1)}`} aria-label="Next day" data-nav="next">→</Link>
       </div>
 
       <EventsStrip date={date} events={events} />
@@ -93,6 +97,7 @@ function DayBody({
           <input
             type="checkbox"
             className="box mt-3"
+            aria-label="Top 1 done"
             checked={day.top1_done}
             onChange={(e) => void tracked(patchDay({ top1_done: e.target.checked }))}
             title="Done"
@@ -126,6 +131,7 @@ function DayBody({
           <div>
             <span className="lbl">Energy</span>
             <Chips
+              label="Energy, 1 low to 5 high"
               options={[1, 2, 3, 4, 5] as const}
               value={day.energy as 1 | 2 | 3 | 4 | 5 | null}
               allowNone
@@ -220,9 +226,9 @@ function SlotCard({
     );
   }
   return (
-    <section className={`card p-4 sm:p-5 ${slot.status === "done" ? "ring-1 ring-accent/30" : ""}`}>
+    <section className={`card p-4 sm:p-5 ${slot.status === "done" ? "ring-1 ring-accent/30" : ""}`} aria-labelledby={`slot-${def.key}`}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
-        <h2 className="h2">{def.name}</h2>
+        <h2 className="h2" id={`slot-${def.key}`}>{def.name}</h2>
         <span className="text-sm">{def.time}{def.light && " · light"}</span>
         {planned && (
           <span className="text-sm text-muted">
@@ -233,6 +239,7 @@ function SlotCard({
         {sources.length > 0 && (
           <select
             className="text-xs bg-transparent border border-line rounded-md px-1 py-0.5 text-muted"
+            aria-label={`Copy into ${def.name} from another slot`}
             value=""
             onChange={(e) => copyFrom(e.target.value)}
             title="Copy area, did, proof and next from another slot"
@@ -244,14 +251,14 @@ function SlotCard({
           </select>
         )}
         <div className="ml-auto">
-          <Chips options={STATUS} labels={STATUS_LABEL} value={slot.status} onChange={(v) => void tracked(onPatch({ status: v ?? "open" }))} />
+          <Chips label={`${def.name} status`} options={STATUS} labels={STATUS_LABEL} value={slot.status} onChange={(v) => void tracked(onPatch({ status: v ?? "open" }))} />
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <AutoInput
           label="Area"
           value={slot.area}
-          placeholder={slot.planned_area || def.fixed || "e.g. IELTS Writing"}
+          placeholder={slot.planned_area || "e.g. IELTS Writing"}
           onSave={(v) => onPatch({ area: v })}
         />
         <AutoText label="Did" value={slot.did} rows={1} placeholder="Facts: what you finished" onSave={(v) => onPatch({ did: v })} />
@@ -259,7 +266,7 @@ function SlotCard({
       <div className="mt-3">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
           <span className="lbl !mb-0">How / proof</span>
-          <Chips options={PROOF} labels={PROOF_LABEL} value={slot.proof_label} allowNone onChange={(v) => void tracked(onPatch({ proof_label: v }))} />
+          <Chips label={`${def.name} proof type`} options={PROOF} labels={PROOF_LABEL} value={slot.proof_label} allowNone onChange={(v) => void tracked(onPatch({ proof_label: v }))} />
         </div>
         <AutoText value={slot.proof} rows={1} placeholder="Method, number, file or link" onSave={(v) => onPatch({ proof: v })} />
       </div>

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { tracked } from "@/lib/saving";
 
 /** Debounced autosave. Saves 700 ms after typing stops, and on blur. */
 function useAutosave(initial: string, onSave: (v: string) => Promise<unknown>) {
   const [value, setValue] = useState(initial);
   const saved = useRef(initial);
+  const current = useRef(initial);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(onSave);
 
@@ -18,6 +19,7 @@ function useAutosave(initial: string, onSave: (v: string) => Promise<unknown>) {
   useEffect(() => {
     if (initial !== saved.current) {
       saved.current = initial;
+      current.current = initial;
       const t = setTimeout(() => setValue(initial), 0);
       return () => clearTimeout(t);
     }
@@ -32,17 +34,27 @@ function useAutosave(initial: string, onSave: (v: string) => Promise<unknown>) {
   }
 
   function change(v: string) {
+    current.current = v;
     setValue(v);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => flush(v), 700);
   }
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  // Save immediately when the tab is hidden or closed (phone app switch, tab close),
+  // so text typed in the last 700 ms is never lost.
+  useEffect(() => {
+    const now = () => {
+      if (timer.current) flush(current.current);
+    };
+    const onVis = () => document.visibilityState === "hidden" && now();
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", now);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", now);
+      now();
+    };
+  }, []);
 
   return { value, change, flush };
 }
@@ -133,7 +145,9 @@ export function Chips<T extends string | number>({
   onChange,
   labels,
   allowNone = false,
+  label,
 }: {
+  label?: string;
   options: readonly T[];
   value: T | null;
   onChange: (v: T | null) => void;
@@ -141,11 +155,12 @@ export function Chips<T extends string | number>({
   allowNone?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
       {options.map((o) => (
         <button
           key={String(o)}
           type="button"
+          aria-pressed={value === o}
           className={`chip ${value === o ? "chip-on" : ""}`}
           onClick={() => onChange(allowNone && value === o ? null : o)}
         >
@@ -166,10 +181,11 @@ export function Check({ checked, onChange, children }: { checked: boolean; onCha
 }
 
 export function Section({ title, hint, children, right }: { title: string; hint?: string; children: ReactNode; right?: ReactNode }) {
+  const id = useId();
   return (
-    <section className="card p-4 sm:p-5">
+    <section className="card p-4 sm:p-5" aria-labelledby={id}>
       <div className="flex items-baseline justify-between gap-3 mb-3">
-        <h2 className="h2">{title}</h2>
+        <h2 className="h2" id={id}>{title}</h2>
         <div className="flex items-center gap-3">
           {hint && <span className="text-muted text-sm hidden sm:inline">{hint}</span>}
           {right}
@@ -199,5 +215,5 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
 }
 
 export function Loading({ error }: { error?: string }) {
-  return <div className="p-8 text-center text-muted">{error ? <span className="text-red-600">{error}</span> : "Loading…"}</div>;
+  return <div className="p-8 text-center text-muted" role="status">{error ? <span className="text-red-600">{error}</span> : "Loading…"}</div>;
 }

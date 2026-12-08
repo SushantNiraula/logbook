@@ -1,14 +1,16 @@
-export type SlotKey = "s1" | "s2" | "work" | "s3" | "s4";
+/** Personal time slots. Change names and times here. */
+export type SlotKey = "s1" | "s2" | "s3" | "s4";
 
-export const SLOTS: { key: SlotKey; name: string; time: string; light?: boolean; fixed?: string }[] = [
+export const SLOTS: { key: SlotKey; name: string; time: string; light?: boolean }[] = [
   { key: "s1", name: "Slot 1", time: "06:30 – 08:00" },
   { key: "s2", name: "Slot 2", time: "09:00 – 10:30" },
-  { key: "work", name: "Work", time: "11:00 – 18:00", fixed: "GarudX" },
   { key: "s3", name: "Slot 3", time: "19:30 – 20:30" },
   { key: "s4", name: "Slot 4", time: "20:30 – 21:30", light: true },
 ];
 
-export const PLAN_SLOTS = SLOTS.filter((s) => s.key !== "work");
+const SLOT_KEYS = new Set<string>(SLOTS.map((s) => s.key));
+/** True for the personal slots shown in the app. Old rows (e.g. the retired "work" slot) stay in the database but are hidden. */
+export const isPersonalSlot = (k: string): k is SlotKey => SLOT_KEYS.has(k);
 
 export type SlotStatus = "open" | "done" | "partial" | "skipped";
 export type ProofLabel = "M" | "S" | "L" | "A";
@@ -150,7 +152,7 @@ export interface FileRow {
 export const emptySlot = (date: string, slot: SlotKey): Slot => ({
   date,
   slot,
-  planned_area: slot === "work" ? "GarudX" : "",
+  planned_area: "",
   planned_task: "",
   area: "",
   did: "",
@@ -176,7 +178,7 @@ export const emptyWeek = (week_start: string): Week => ({
   week_start,
   deadline: "",
   outcomes: [
-    { area: "GarudX", items: [{ t: "", done: false }, { t: "", done: false }, { t: "", done: false }] },
+    { area: "", items: [{ t: "", done: false }, { t: "", done: false }, { t: "", done: false }] },
     { area: "", items: [{ t: "", done: false }, { t: "", done: false }, { t: "", done: false }] },
     { area: "", items: [{ t: "", done: false }, { t: "", done: false }, { t: "", done: false }] },
   ],

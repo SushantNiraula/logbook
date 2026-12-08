@@ -110,8 +110,8 @@ function Calendar({ initialMode, t }: { initialMode: Mode; t: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="h1 mr-auto">Calendar</h1>
         <div className="flex rounded-lg border border-line overflow-hidden text-sm">
-          <button className={`px-3 py-1.5 ${mode === "bs" ? "bg-accent text-white" : ""}`} onClick={() => switchMode("bs")}>BS (Nepali)</button>
-          <button className={`px-3 py-1.5 ${mode === "ad" ? "bg-accent text-white" : ""}`} onClick={() => switchMode("ad")}>AD</button>
+          <button className={`px-3 py-1.5 ${mode === "bs" ? "bg-accent text-[var(--on-accent)]" : ""}`} onClick={() => switchMode("bs")}>BS (Nepali)</button>
+          <button className={`px-3 py-1.5 ${mode === "ad" ? "bg-accent text-[var(--on-accent)]" : ""}`} onClick={() => switchMode("ad")}>AD</button>
         </div>
       </div>
       <p className="text-sm text-muted">
@@ -120,10 +120,10 @@ function Calendar({ initialMode, t }: { initialMode: Mode; t: string }) {
 
       <div className="card p-3 sm:p-4">
         <div className="flex items-center gap-2 mb-3">
-          <button className="btn-ghost" onClick={() => move(-1)} aria-label="Previous month">←</button>
+          <button className="btn-ghost" onClick={() => move(-1)} aria-label="Previous month" data-nav="prev">←</button>
           <div className="flex-1 text-center font-semibold">{title}</div>
           <button className="btn-ghost" onClick={goToday}>Today</button>
-          <button className="btn-ghost" onClick={() => move(1)} aria-label="Next month">→</button>
+          <button className="btn-ghost" onClick={() => move(1)} aria-label="Next month" data-nav="next">→</button>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted mb-1">
           {DOW.map((d) => (

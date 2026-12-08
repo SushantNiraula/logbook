@@ -13,7 +13,7 @@ const FILTERS = ["all", "later", "promote", "drop", "done"] as const;
 type Filter = (typeof FILTERS)[number];
 export const STATUS_STYLE: Record<IdeaStatus, string> = {
   later: "bg-line/60",
-  promote: "bg-accent text-white",
+  promote: "bg-accent text-[var(--on-accent)]",
   drop: "line-through opacity-60",
   done: "bg-green-600 text-white",
 };

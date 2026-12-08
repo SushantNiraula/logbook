@@ -4,8 +4,8 @@ Private daily log, week plan and idea bank, for one owner. Next.js on Vercel, Su
 
 ## What it does
 
-- **Week** (`/week`): outcomes for GarudX plus two named areas, a day × slot plan, "not this week", and the Saturday review with numbers worked out from the log.
-- **Today** (`/today`, `/day/YYYY-MM-DD`): Top 1, sleep, energy, the five fixed slots, capture, notes, handwriting, files and shutdown. Each slot row holds both the plan (from the week grid) and the log (did, how/proof with M/S/L/A, next), so nothing is written twice.
+- **Week** (`/week`): outcomes for three named areas, a day × slot plan, "not this week", and the Saturday review with numbers worked out from the log.
+- **Today** (`/today`, `/day/YYYY-MM-DD`): Top 1, sleep, energy, the four personal slots, capture, notes, handwriting, files and shutdown. Each slot row holds both the plan (from the week grid) and the log (did, how/proof with M/S/L/A, next), so nothing is written twice.
 - **Ideas** (`/ideas`): one page per idea, with typed fields, stylus sketch pages and image/PDF uploads.
 - **History** (`/history`): month calendar. **Search** (`/search`): full-text over all typed text.
 - **Settings**: spare authenticator, sign out everywhere, JSON backup download.

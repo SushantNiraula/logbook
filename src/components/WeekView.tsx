@@ -7,7 +7,7 @@ import { listEvents, loadSlots, loadWeek, saveSlot, saveWeek } from "@/lib/data"
 import { sb } from "@/lib/supabase";
 import { addDays, dayName, short, today, weekDays, weekStart } from "@/lib/dates";
 import { tracked } from "@/lib/saving";
-import { emptySlot, kindColor, PLAN_SLOTS, type CalEvent, type Day, type Outcome, type Slot, type SlotKey, type Week } from "@/lib/types";
+import { emptySlot, kindColor, SLOTS, type CalEvent, type Day, type Outcome, type Slot, type SlotKey, type Week } from "@/lib/types";
 
 const REVIEW = [
   ["capture", "Empty every Capture box (7 days)"],
@@ -90,14 +90,14 @@ function WeekBody({
 
   async function pasteDay(date: string) {
     if (!clip) return;
-    for (const s of PLAN_SLOTS) {
+    for (const s of SLOTS) {
       const c = cell(date, s.key);
       if (!c?.planned_area && !c?.planned_task) await paste(date, s.key);
     }
   }
 
   // ---- numbers for the review (Measured from your own entries)
-  const used = slots.filter((s) => s.slot !== "work" && (s.did.trim() || s.status === "done" || s.status === "partial"));
+  const used = slots.filter((s) => (s.did.trim() || s.status === "done" || s.status === "partial"));
   const filled = new Set([
     ...days.filter((d) => d.top1 || d.capture || d.notes).map((d) => d.date),
     ...slots.filter((s) => s.did.trim()).map((s) => s.date),
@@ -114,13 +114,13 @@ function WeekBody({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Link className="btn-ghost" href={`/week/${addDays(start, -7)}`} aria-label="Previous week">←</Link>
+        <Link className="btn-ghost" href={`/week/${addDays(start, -7)}`} aria-label="Previous week" data-nav="prev">←</Link>
         <h1 className="h1 flex-1 min-w-0">
           Week {short(start)} – {short(addDays(start, 6))}
           {thisWeek && <span className="text-accent text-base align-middle ml-2">this week</span>}
         </h1>
         {!thisWeek && <Link className="btn-ghost" href="/week">This week</Link>}
-        <Link className="btn-ghost" href={`/week/${addDays(start, 7)}`} aria-label="Next week">→</Link>
+        <Link className="btn-ghost" href={`/week/${addDays(start, 7)}`} aria-label="Next week" data-nav="next">→</Link>
       </div>
 
       <Section title="Outcomes this week" hint="finished results, not activities">
@@ -184,7 +184,7 @@ function WeekBody({
             <thead>
               <tr>
                 <th className="w-20" />
-                {PLAN_SLOTS.map((s) => (
+                {SLOTS.map((s) => (
                   <th key={s.key} className="text-left align-bottom px-1">
                     <div className="text-accent font-bold text-sm uppercase">{s.name}</div>
                     <div className="text-muted text-xs font-normal">{s.time}{s.light && " · light"}</div>
@@ -210,7 +210,7 @@ function WeekBody({
                       <button className="text-xs link mt-1" onClick={() => pasteDay(d)} title="Paste into this day's empty slots">⇣ day</button>
                     )}
                   </td>
-                  {PLAN_SLOTS.map((s) => {
+                  {SLOTS.map((s) => {
                     const c = cell(d, s.key);
                     return (
                       <td key={s.key} className="align-top">

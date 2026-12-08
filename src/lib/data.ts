@@ -6,6 +6,7 @@ import {
   emptyDay,
   emptySlot,
   emptyWeek,
+  isPersonalSlot,
   SLOTS,
   type Day,
   type FileRow,
@@ -38,15 +39,16 @@ export async function saveDay(date: string, patch: Partial<Day>): Promise<void> 
 
 // ---------------------------------------------------------------- slots
 export async function loadSlots(from: string, to: string): Promise<Slot[]> {
-  return check(
+  const rows = check(
     await sb().from("slots").select("*").gte("date", from).lte("date", to).order("date"),
-  ) as Slot[];
+  ) as { slot: string }[];
+  return rows.filter((r) => isPersonalSlot(r.slot)) as Slot[];
 }
 
 export function slotsForDate(all: Slot[], date: string): Record<SlotKey, Slot> {
   const out = {} as Record<SlotKey, Slot>;
   for (const s of SLOTS) out[s.key] = emptySlot(date, s.key);
-  for (const r of all) if (r.date === date) out[r.slot] = { ...emptySlot(date, r.slot), ...r };
+  for (const r of all) if (r.date === date && isPersonalSlot(r.slot)) out[r.slot] = { ...emptySlot(date, r.slot), ...r };
   return out;
 }
 
@@ -65,6 +67,10 @@ export async function loadWeek(week_start: string): Promise<Week> {
   if (!rows?.[0]) return emptyWeek(week_start);
   const w = { ...emptyWeek(week_start), ...rows[0] } as Week;
   if (!Array.isArray(w.outcomes) || w.outcomes.length < 3) w.outcomes = emptyWeek(week_start).outcomes;
+  // Older weeks were created with a pre-filled "GarudX" area. Clear it when nothing was written under it.
+  w.outcomes = w.outcomes.map((o) =>
+    o.area === "GarudX" && o.items.every((i) => !i.t.trim() && !i.done) ? { ...o, area: "" } : o,
+  );
   return w;
 }
 
@@ -257,7 +263,9 @@ export interface Hit {
 }
 
 export async function search(q: string): Promise<Hit[]> {
-  return check(await sb().rpc("search_all", { q })) as Hit[];
+  const hits = check(await sb().rpc("search_all", { q })) as Hit[];
+  // Hide hits from the retired work slot (titles look like "WORK · …").
+  return hits.filter((h) => !(h.kind === "slot" && h.title.startsWith("WORK")));
 }
 
 export async function exportAll(): Promise<Blob> {

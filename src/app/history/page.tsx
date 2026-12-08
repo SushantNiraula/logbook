@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Loading, useLoad } from "@/components/ui";
 import { sb } from "@/lib/supabase";
 import { iso, monthName, today } from "@/lib/dates";
-import type { Day, Slot } from "@/lib/types";
+import { isPersonalSlot, SLOTS, type Day, type Slot } from "@/lib/types";
 
 export default function HistoryPage() {
   const [ym, setYm] = useState<[number, number] | null>(null);
@@ -49,9 +49,9 @@ function Month({ y, m, onMove }: { y: number; m: number; onMove: (dm: number) =>
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <button className="btn-ghost" onClick={() => onMove(-1)}>←</button>
+        <button className="btn-ghost" onClick={() => onMove(-1)} aria-label="Previous month" data-nav="prev">←</button>
         <h1 className="h1 flex-1">{monthName(y, m)}</h1>
-        <button className="btn-ghost" onClick={() => onMove(1)}>→</button>
+        <button className="btn-ghost" onClick={() => onMove(1)} aria-label="Next month" data-nav="next">→</button>
       </div>
       <div className="grid grid-cols-7 gap-1.5 text-center text-xs text-muted">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
@@ -62,11 +62,12 @@ function Month({ y, m, onMove }: { y: number; m: number; onMove: (dm: number) =>
         {cells.map((d, i) => {
           if (!d) return <div key={i} />;
           const day = data.days.find((x) => x.date === d);
-          const used = data.slots.filter((s) => s.date === d && s.slot !== "work" && (s.did?.trim() || s.status === "done")).length;
+          const used = data.slots.filter((s) => s.date === d && isPersonalSlot(s.slot) && (s.did?.trim() || s.status === "done")).length;
           return (
             <Link
               key={d}
               href={`/day/${d}`}
+              aria-label={`${d}${day?.top1_done ? ", Top 1 done" : ""}, ${used} of ${SLOTS.length} slots logged`}
               className={`card p-1.5 sm:p-2 min-h-20 flex flex-col hover:border-accent ${d === t ? "!border-accent" : ""}`}
             >
               <div className="flex items-center justify-between text-sm">
@@ -74,7 +75,7 @@ function Month({ y, m, onMove }: { y: number; m: number; onMove: (dm: number) =>
                 {day?.top1_done && <span className="text-accent" title="Top 1 done">★</span>}
               </div>
               <div className="flex gap-0.5 mt-1">
-                {[0, 1, 2, 3].map((k) => (
+                {SLOTS.map((_, k) => (
                   <span key={k} className={`h-1.5 flex-1 rounded ${k < used ? "bg-accent" : "bg-line"}`} />
                 ))}
               </div>
@@ -83,7 +84,7 @@ function Month({ y, m, onMove }: { y: number; m: number; onMove: (dm: number) =>
           );
         })}
       </div>
-      <p className="text-sm text-muted">Bars = slots used that day (out of 4). ★ = Top 1 done.</p>
+      <p className="text-sm text-muted">Bars = slots used that day (out of {SLOTS.length}). ★ = Top 1 done.</p>
     </div>
   );
 }
