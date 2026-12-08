@@ -102,29 +102,69 @@ export async function deleteIdea(id: string): Promise<void> {
   check(await sb().from("ideas").delete().eq("id", id));
 }
 
-// ---------------------------------------------------------------- inks
+// ---------------------------------------------------------------- sketches
 type Owner = { idea_id: string } | { day_date: string };
 
 function ownerCol(owner: Owner): [string, string] {
   return "idea_id" in owner ? ["idea_id", owner.idea_id] : ["day_date", owner.day_date];
 }
 
-export async function listInks(owner: Owner): Promise<Ink[]> {
-  const [col, val] = ownerCol(owner);
-  return check(await sb().from("inks").select("*").eq(col, val).order("created_at")) as Ink[];
+const SKETCH_COLS = "*, sketch_links(id, day_date, idea_id)";
+
+export async function listSketches(): Promise<Ink[]> {
+  return check(await sb().from("inks").select(SKETCH_COLS).order("updated_at", { ascending: false })) as Ink[];
 }
 
-export async function createInk(owner: Owner): Promise<Ink> {
+export async function loadSketch(id: string): Promise<Ink | null> {
+  const rows = check(await sb().from("inks").select(SKETCH_COLS).eq("id", id).limit(1)) as Ink[];
+  return rows[0] ?? null;
+}
+
+/** Sketches linked to a day or an idea. */
+export async function sketchesFor(owner: Owner): Promise<Ink[]> {
+  const [col, val] = ownerCol(owner);
+  const links = check(await sb().from("sketch_links").select("ink_id").eq(col, val)) as { ink_id: string }[];
+  if (!links.length) return [];
+  return check(
+    await sb()
+      .from("inks")
+      .select(SKETCH_COLS)
+      .in("id", links.map((l) => l.ink_id))
+      .order("updated_at", { ascending: false }),
+  ) as Ink[];
+}
+
+export async function createSketch(link?: Owner, title = ""): Promise<Ink> {
   const user_id = await uid();
-  return (check(await sb().from("inks").insert({ user_id, ...owner }).select("*")) as Ink[])[0];
+  const ink = (check(await sb().from("inks").insert({ user_id, title }).select("*")) as Ink[])[0];
+  if (link) await linkSketch(ink.id, link);
+  return ink;
+}
+
+export async function linkSketch(ink_id: string, link: Owner): Promise<void> {
+  const user_id = await uid();
+  const res = await sb().from("sketch_links").insert({ user_id, ink_id, ...link });
+  if (res.error && !/duplicate key/i.test(res.error.message)) throw new Error(res.error.message);
+}
+
+export async function unlinkSketch(linkId: string): Promise<void> {
+  check(await sb().from("sketch_links").delete().eq("id", linkId));
 }
 
 export async function saveInk(id: string, patch: Partial<Ink>): Promise<void> {
   check(await sb().from("inks").update(patch).eq("id", id));
 }
 
-export async function deleteInk(id: string): Promise<void> {
+export async function deleteSketch(id: string): Promise<void> {
   check(await sb().from("inks").delete().eq("id", id));
+}
+
+export async function ideaTitles(): Promise<{ id: string; no: number; title: string }[]> {
+  return check(await sb().from("ideas").select("id,no,title").order("created_at", { ascending: false })) as {
+    id: string;
+    no: number;
+    title: string;
+  }[];
 }
 
 // ---------------------------------------------------------------- files
@@ -188,7 +228,7 @@ export async function deleteFile(f: FileRow): Promise<void> {
 
 // ---------------------------------------------------------------- search & export
 export interface Hit {
-  kind: "idea" | "slot" | "day" | "file";
+  kind: "idea" | "slot" | "day" | "file" | "sketch";
   id: string;
   ref_date: string;
   title: string;
@@ -200,7 +240,7 @@ export async function search(q: string): Promise<Hit[]> {
 }
 
 export async function exportAll(): Promise<Blob> {
-  const tables = ["weeks", "days", "slots", "ideas", "inks", "files"] as const;
+  const tables = ["weeks", "days", "slots", "ideas", "inks", "sketch_links", "files"] as const;
   const out: Record<string, unknown> = { exported_at: new Date().toISOString(), version: 1 };
   for (const t of tables) out[t] = check(await sb().from(t).select("*"));
   return new Blob([JSON.stringify(out, null, 1)], { type: "application/json" });

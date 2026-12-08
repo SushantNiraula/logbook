@@ -10,6 +10,7 @@ const NAV = [
   { href: "/today", label: "Today", match: ["/today", "/day"] },
   { href: "/week", label: "Week", match: ["/week"] },
   { href: "/ideas", label: "Ideas", match: ["/ideas"] },
+  { href: "/sketches", label: "Sketches", match: ["/sketches"] },
   { href: "/history", label: "History", match: ["/history"] },
   { href: "/search", label: "Search", match: ["/search"] },
 ];
@@ -19,7 +20,11 @@ function SaveStatus() {
   useEffect(() => subscribeSaving(setS), []);
   if (s.error) return <span className="text-xs text-red-600" title={s.error}>Not saved: {s.error.slice(0, 40)}</span>;
   if (s.pending) return <span className="text-xs text-muted">Saving…</span>;
-  return <span className="text-xs text-muted">Saved</span>;
+  return (
+    <span className="text-xs text-muted" title="Everything saves automatically as you type and draw">
+      ✓ Saved
+    </span>
+  );
 }
 
 export default function Shell({ children }: { children: ReactNode }) {
@@ -45,7 +50,9 @@ export default function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl w-full px-3 sm:px-4 py-4 pb-24">{children}</main>
+      <main className={`mx-auto w-full px-3 sm:px-4 py-4 pb-24 ${path.startsWith("/sketches/") ? "max-w-[1400px]" : "max-w-5xl"}`}>
+        {children}
+      </main>
     </AuthGate>
   );
 }

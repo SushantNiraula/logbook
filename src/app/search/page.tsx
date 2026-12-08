@@ -5,7 +5,7 @@ import { useState } from "react";
 import { search, type Hit } from "@/lib/data";
 import { pretty } from "@/lib/dates";
 
-const KIND: Record<Hit["kind"], string> = { idea: "Idea", slot: "Slot", day: "Day", file: "File" };
+const KIND: Record<Hit["kind"], string> = { idea: "Idea", slot: "Slot", day: "Day", file: "File", sketch: "Sketch" };
 
 export default function SearchPage() {
   const [q, setQ] = useState("");
@@ -29,6 +29,7 @@ export default function SearchPage() {
 
   function href(h: Hit): string {
     if (h.kind === "idea") return `/ideas/${h.id}`;
+    if (h.kind === "sketch") return `/sketches/${h.id}`;
     return `/day/${h.ref_date}`;
   }
 
@@ -39,7 +40,7 @@ export default function SearchPage() {
         <input className="field" autoFocus placeholder='e.g. LoRa, "task 2", MQ-4' value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn" disabled={busy}>Search</button>
       </form>
-      <p className="text-sm text-muted">Searches typed text: slots, days, ideas, sketch titles and file captions. Handwriting itself is not searchable.</p>
+      <p className="text-sm text-muted">Searches typed text: slots, days, ideas, sketch titles, text boxes inside sketches, and file captions. Handwriting itself is not searchable.</p>
       {err && <p className="text-red-600">{err}</p>}
       {hits && hits.length === 0 && <p className="text-muted">Nothing found.</p>}
       <div className="space-y-2">

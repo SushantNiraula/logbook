@@ -85,10 +85,39 @@ export interface Idea {
   updated_at: string;
 }
 
+/** Freehand stroke. Version-1 strokes have no `t` and no `k` (pen). */
 export interface Stroke {
-  c: string; // colour
-  w: number; // base width
-  p: [number, number, number][]; // x, y, pressure (x,y in canvas units, width 1000)
+  t?: "free";
+  k?: "pen" | "marker" | "hl";
+  c: string; // colour, or "ink" for the theme's text colour
+  w: number; // base width in canvas units (canvas is 1000 wide)
+  p: [number, number, number][]; // x, y, pressure
+}
+
+export interface ShapeItem {
+  t: "line" | "arrow" | "rect" | "ellipse";
+  c: string;
+  w: number;
+  a: [number, number, number, number]; // x1, y1, x2, y2
+}
+
+export interface TextItem {
+  t: "text";
+  c: string;
+  s: number; // font size
+  x: number;
+  y: number; // top-left
+  text: string;
+}
+
+export type Item = Stroke | ShapeItem | TextItem;
+
+export type Background = "dots" | "grid" | "lines" | "blank";
+
+export interface SketchLink {
+  id: string;
+  day_date: string | null;
+  idea_id: string | null;
 }
 
 export interface Ink {
@@ -96,10 +125,13 @@ export interface Ink {
   idea_id: string | null;
   day_date: string | null;
   title: string;
-  strokes: Stroke[];
+  strokes: Item[];
   width: number;
   height: number;
+  bg: Background;
   created_at: string;
+  updated_at: string;
+  sketch_links?: SketchLink[];
 }
 
 export interface FileRow {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Attachments from "./Attachments";
+import LinkedSketches from "./LinkedSketches";
 import { AutoInput, AutoText, Chips, Loading, Section, useLoad } from "./ui";
 import { deleteIdea, loadIdea, saveIdea } from "@/lib/data";
 import { pretty, today } from "@/lib/dates";
@@ -64,8 +65,12 @@ function Body({ initial }: { initial: Idea }) {
         <AutoText value={idea.problem} rows={2} onSave={(v) => save({ problem: v })} />
       </Section>
 
-      <Section title="Sketches, diagrams, graphs & images">
-        <Attachments owner={{ idea_id: idea.id }} inkLabel="Add sketch page" />
+      <Section title="Sketches, diagrams & graphs">
+        <LinkedSketches owner={{ idea_id: idea.id }} />
+      </Section>
+
+      <Section title="Images & files">
+        <Attachments owner={{ idea_id: idea.id }} />
       </Section>
 
       <Section title="Notes" hint="long-form, typed">

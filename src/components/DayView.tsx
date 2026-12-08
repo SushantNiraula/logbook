@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Attachments from "./Attachments";
+import LinkedSketches from "./LinkedSketches";
 import { AutoInput, AutoText, Check, Chips, Loading, Section, useLoad } from "./ui";
 import { createIdea, loadDay, loadSlots, saveDay, saveSlot, slotsForDate } from "@/lib/data";
 import { addDays, pretty, today, weekStart } from "@/lib/dates";
@@ -128,18 +129,26 @@ function DayBody({
       ))}
 
       <Section
-        title="Capture"
-        hint="ideas, loose tasks — empty it at shutdown"
+        title="Capture · today's inbox"
         right={<button className="text-sm link" onClick={newIdea}>+ New idea page</button>}
       >
-        <AutoText value={day.capture} rows={3} placeholder="Anything not for now goes here." onSave={(v) => patchDay({ capture: v })} />
+        <p className="text-sm text-muted mb-2">
+          While working in a slot, park anything that is not for this slot here in one line, so you don&apos;t switch tasks.
+          At shutdown, move each line: a task → a slot on the Week plan, an idea → Ideas. Then clear the box.
+        </p>
+        <AutoText value={day.capture} rows={3} placeholder={"email H-BRS about syllabus\nidea: LoRa repeater range test"} onSave={(v) => patchDay({ capture: v })} />
       </Section>
 
-      <Section title="Notes, sketches & files">
-        <div className="space-y-3">
-          <AutoText value={day.notes} rows={2} placeholder="Free notes for the day (searchable)" onSave={(v) => patchDay({ notes: v })} />
-          <Attachments owner={{ day_date: date }} />
-        </div>
+      <Section title="Notes">
+        <AutoText value={day.notes} rows={2} placeholder="Free notes for the day (searchable)" onSave={(v) => patchDay({ notes: v })} />
+      </Section>
+
+      <Section title="Sketches" hint="drawn in Sketches, linked to this day">
+        <LinkedSketches owner={{ day_date: date }} />
+      </Section>
+
+      <Section title="Images & files">
+        <Attachments owner={{ day_date: date }} />
       </Section>
 
       <Section title="Shutdown" hint="21:30 · 8 min">
