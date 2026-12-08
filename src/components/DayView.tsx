@@ -1,0 +1,206 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import Attachments from "./Attachments";
+import { AutoInput, AutoText, Check, Chips, Loading, Section, useLoad } from "./ui";
+import { createIdea, loadDay, loadSlots, saveDay, saveSlot, slotsForDate } from "@/lib/data";
+import { addDays, pretty, today, weekStart } from "@/lib/dates";
+import { tracked } from "@/lib/saving";
+import { SLOTS, type Day, type ProofLabel, type Slot, type SlotKey, type SlotStatus } from "@/lib/types";
+
+const SHUTDOWN = [
+  ["filled", "Every slot filled (or —)"],
+  ["capture", "Capture moved out"],
+  ["tomorrow", "Tomorrow's Top 1 written"],
+  ["done", "Shutdown complete — stop working"],
+] as const;
+
+const STATUS: SlotStatus[] = ["open", "done", "partial", "skipped"];
+const STATUS_LABEL: Record<SlotStatus, string> = { open: "open", done: "done ✓", partial: "partial", skipped: "skipped" };
+const PROOF: ProofLabel[] = ["M", "S", "L", "A"];
+const PROOF_LABEL: Record<ProofLabel, string> = { M: "M measured", S: "S simulated", L: "L literature", A: "A assumption" };
+
+export default function DayView({ date }: { date: string }) {
+  const { data, error } = useLoad(
+    async () => {
+      const [day, slots, prev] = await Promise.all([loadDay(date), loadSlots(date, date), loadDay(addDays(date, -1))]);
+      return { day, slots: slotsForDate(slots, date), carry: prev.tomorrow };
+    },
+    [date],
+  );
+  if (!data) return <Loading error={error} />;
+  return <DayBody key={date} date={date} initial={data.day} slots={data.slots} carry={data.carry} />;
+}
+
+function DayBody({
+  date,
+  initial,
+  slots: initialSlots,
+  carry,
+}: {
+  date: string;
+  initial: Day;
+  slots: Record<SlotKey, Slot>;
+  carry: string;
+}) {
+  const router = useRouter();
+  const [day, setDay] = useState(initial);
+  const [slots, setSlots] = useState(initialSlots);
+  const isToday = date === today();
+
+  function patchDay(p: Partial<Day>) {
+    setDay((d) => ({ ...d, ...p }));
+    return saveDay(date, p);
+  }
+  function patchSlot(k: SlotKey, p: Partial<Slot>) {
+    setSlots((s) => ({ ...s, [k]: { ...s[k], ...p } }));
+    return saveSlot(date, k, p);
+  }
+
+  async function newIdea() {
+    const idea = await tracked(createIdea({ source: `Day ${date}` }));
+    if (idea) router.push(`/ideas/${idea.id}`);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link className="btn-ghost" href={`/day/${addDays(date, -1)}`} aria-label="Previous day">←</Link>
+        <h1 className="h1 flex-1 min-w-0">
+          {pretty(date)} {isToday && <span className="text-accent text-base align-middle ml-1">today</span>}
+        </h1>
+        {!isToday && <Link className="btn-ghost" href="/today">Today</Link>}
+        <Link className="btn-ghost" href={`/week/${weekStart(date)}`}>Week plan</Link>
+        <Link className="btn-ghost" href={`/day/${addDays(date, 1)}`} aria-label="Next day">→</Link>
+      </div>
+
+      <Section title="Top 1 today" hint="the one result that makes today a win">
+        <div className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            className="box mt-3"
+            checked={day.top1_done}
+            onChange={(e) => void tracked(patchDay({ top1_done: e.target.checked }))}
+            title="Done"
+          />
+          <div className="flex-1">
+            <AutoInput value={day.top1} placeholder="Finished result, not an activity" onSave={(v) => patchDay({ top1: v })} />
+            {!day.top1 && carry && (
+              <button className="text-sm link mt-1" onClick={() => void tracked(patchDay({ top1: carry }))}>
+                Use yesterday&apos;s plan: “{carry}”
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-end gap-5 mt-4">
+          <label className="block w-28">
+            <span className="lbl">Sleep (h)</span>
+            <input
+              className="field"
+              type="number"
+              step="0.5"
+              min="0"
+              max="24"
+              inputMode="decimal"
+              value={day.sleep_h ?? ""}
+              onChange={(e) => {
+                const v = e.target.value === "" ? null : Number(e.target.value);
+                void tracked(patchDay({ sleep_h: v }));
+              }}
+            />
+          </label>
+          <div>
+            <span className="lbl">Energy</span>
+            <Chips
+              options={[1, 2, 3, 4, 5] as const}
+              value={day.energy as 1 | 2 | 3 | 4 | 5 | null}
+              allowNone
+              onChange={(v) => void tracked(patchDay({ energy: v }))}
+            />
+          </div>
+        </div>
+      </Section>
+
+      {SLOTS.map((def) => (
+        <SlotCard key={def.key} def={def} slot={slots[def.key]} onPatch={(p) => patchSlot(def.key, p)} />
+      ))}
+
+      <Section
+        title="Capture"
+        hint="ideas, loose tasks — empty it at shutdown"
+        right={<button className="text-sm link" onClick={newIdea}>+ New idea page</button>}
+      >
+        <AutoText value={day.capture} rows={3} placeholder="Anything not for now goes here." onSave={(v) => patchDay({ capture: v })} />
+      </Section>
+
+      <Section title="Notes, sketches & files">
+        <div className="space-y-3">
+          <AutoText value={day.notes} rows={2} placeholder="Free notes for the day (searchable)" onSave={(v) => patchDay({ notes: v })} />
+          <Attachments owner={{ day_date: date }} />
+        </div>
+      </Section>
+
+      <Section title="Shutdown" hint="21:30 · 8 min">
+        <div className="grid sm:grid-cols-2 gap-x-6">
+          {SHUTDOWN.map(([k, label]) => (
+            <Check
+              key={k}
+              checked={!!day.shutdown?.[k]}
+              onChange={(v) => void tracked(patchDay({ shutdown: { ...day.shutdown, [k]: v } }))}
+            >
+              {label}
+            </Check>
+          ))}
+        </div>
+        <div className="mt-3">
+          <AutoInput label="Tomorrow's Top 1 →" value={day.tomorrow} placeholder="Shows up on tomorrow's page" onSave={(v) => patchDay({ tomorrow: v })} />
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+function SlotCard({
+  def,
+  slot,
+  onPatch,
+}: {
+  def: (typeof SLOTS)[number];
+  slot: Slot;
+  onPatch: (p: Partial<Slot>) => Promise<void>;
+}) {
+  const planned = [slot.planned_area, slot.planned_task].filter(Boolean).join(" · ");
+  return (
+    <section className={`card p-4 sm:p-5 ${slot.status === "done" ? "ring-1 ring-accent/30" : ""}`}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
+        <h2 className="h2">{def.name}</h2>
+        <span className="text-sm">{def.time}{def.light && " · light"}</span>
+        {planned && <span className="text-sm text-muted">Plan: {planned}</span>}
+        <div className="ml-auto">
+          <Chips options={STATUS} labels={STATUS_LABEL} value={slot.status} onChange={(v) => void tracked(onPatch({ status: v ?? "open" }))} />
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <AutoInput
+          label="Area"
+          value={slot.area}
+          placeholder={slot.planned_area || def.fixed || "e.g. IELTS Writing"}
+          onSave={(v) => onPatch({ area: v })}
+        />
+        <AutoText label="Did" value={slot.did} rows={1} placeholder="Facts: what you finished" onSave={(v) => onPatch({ did: v })} />
+      </div>
+      <div className="mt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <span className="lbl !mb-0">How / proof</span>
+          <Chips options={PROOF} labels={PROOF_LABEL} value={slot.proof_label} allowNone onChange={(v) => void tracked(onPatch({ proof_label: v }))} />
+        </div>
+        <AutoText value={slot.proof} rows={1} placeholder="Method, number, file or link" onSave={(v) => onPatch({ proof: v })} />
+      </div>
+      <div className="mt-3">
+        <AutoInput label="Next →" value={slot.next} placeholder="One physical action, verb first" onSave={(v) => onPatch({ next: v })} />
+      </div>
+    </section>
+  );
+}
