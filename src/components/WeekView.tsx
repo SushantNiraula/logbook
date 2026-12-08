@@ -40,6 +40,7 @@ function WeekBody({ start, week: w0, slots: s0, days }: { start: string; week: W
   const [week, setWeek] = useState(w0);
   const weekRef = useRef(w0);
   const [slots, setSlots] = useState(s0);
+  const [clip, setClip] = useState<{ area: string; task: string } | null>(null);
   const dates = weekDays(start);
   const thisWeek = weekStart(today()) === start;
 
@@ -67,6 +68,19 @@ function WeekBody({ start, week: w0, slots: s0, days }: { start: string; week: W
       return copy;
     });
     return saveSlot(date, key, p);
+  }
+
+  async function paste(date: string, key: SlotKey) {
+    if (!clip) return;
+    await tracked(patchCell(date, key, { planned_area: clip.area, planned_task: clip.task, planned_by: "me" }));
+  }
+
+  async function pasteDay(date: string) {
+    if (!clip) return;
+    for (const s of PLAN_SLOTS) {
+      const c = cell(date, s.key);
+      if (!c?.planned_area && !c?.planned_task) await paste(date, s.key);
+    }
   }
 
   // ---- numbers for the review (Measured from your own entries)
@@ -141,6 +155,17 @@ function WeekBody({ start, week: w0, slots: s0, days }: { start: string; week: W
       </Section>
 
       <Section title="Slot plan" hint="what goes in each slot — it appears on that day's page">
+        {clip ? (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-2 text-sm">
+            <span>
+              Copied: <b>{clip.area || "—"}</b>
+              {clip.task && <> · {clip.task}</>}. Tap <b>⇣</b> on any cell to paste, or <b>⇣ day</b> to fill that day&apos;s empty slots.
+            </span>
+            <button className="ml-auto link" onClick={() => setClip(null)}>Done</button>
+          </div>
+        ) : (
+          <p className="mb-3 text-xs text-muted">Tip: ⧉ copies a cell. Cells marked AI were planned by Claude — edit them freely.</p>
+        )}
         <div className="overflow-x-auto -mx-1">
           <table className="w-full border-separate border-spacing-1 min-w-[720px]">
             <thead>
@@ -160,23 +185,48 @@ function WeekBody({ start, week: w0, slots: s0, days }: { start: string; week: W
                   <td className="align-top pt-2 pr-1">
                     <Link href={`/day/${d}`} className="font-bold hover:text-accent">{dayName(d)}</Link>
                     <div className="text-xs text-muted">{short(d)}{dayName(d) === "Sat" && " · off"}</div>
+                    {clip && (
+                      <button className="text-xs link mt-1" onClick={() => pasteDay(d)} title="Paste into this day's empty slots">⇣ day</button>
+                    )}
                   </td>
                   {PLAN_SLOTS.map((s) => {
                     const c = cell(d, s.key);
                     return (
                       <td key={s.key} className="align-top">
                         <div className="rounded-lg border border-line p-1 space-y-1 bg-panel">
+                          <div className="flex items-center justify-between px-1 h-5">
+                            {c?.planned_by === "ai" ? (
+                              <span className="text-[10px] font-bold text-accent" title="Planned by Claude">AI</span>
+                            ) : (
+                              <span />
+                            )}
+                            <div className="flex items-center gap-1 text-xs">
+                              {clip && (
+                                <button className="text-accent font-bold" title="Paste" onClick={() => paste(d, s.key)}>⇣</button>
+                              )}
+                              {(c?.planned_area || c?.planned_task) && (
+                                <button
+                                  className="text-muted hover:text-accent"
+                                  title="Copy this cell"
+                                  onClick={() => setClip({ area: c?.planned_area ?? "", task: c?.planned_task ?? "" })}
+                                >
+                                  ⧉
+                                </button>
+                              )}
+                            </div>
+                          </div>
                           <AutoInput
                             className="!py-1 !px-2 font-semibold"
                             value={c?.planned_area ?? ""}
                             placeholder="Area"
-                            onSave={(v) => patchCell(d, s.key, { planned_area: v })}
+                            onSave={(v) => patchCell(d, s.key, { planned_area: v, planned_by: "me" })}
                           />
-                          <AutoInput
+                          <AutoText
                             className="!py-1 !px-2 text-sm"
+                            rows={1}
                             value={c?.planned_task ?? ""}
-                            placeholder="Task"
-                            onSave={(v) => patchCell(d, s.key, { planned_task: v })}
+                            placeholder="Task · start cue"
+                            onSave={(v) => patchCell(d, s.key, { planned_task: v, planned_by: "me" })}
                           />
                           {c?.did?.trim() && <div className="text-xs text-muted px-1 truncate" title={c.did}>✓ {c.did}</div>}
                         </div>

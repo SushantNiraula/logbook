@@ -20,6 +20,7 @@ export interface Slot {
   slot: SlotKey;
   planned_area: string;
   planned_task: string;
+  planned_by?: "me" | "ai";
   area: string;
   did: string;
   proof: string;

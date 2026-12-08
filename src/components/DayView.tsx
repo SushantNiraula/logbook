@@ -125,7 +125,16 @@ function DayBody({
       </Section>
 
       {SLOTS.map((def) => (
-        <SlotCard key={def.key} def={def} slot={slots[def.key]} onPatch={(p) => patchSlot(def.key, p)} />
+        <SlotCard
+          key={def.key}
+          def={def}
+          slot={slots[def.key]}
+          onPatch={(p) => patchSlot(def.key, p)}
+          sources={SLOTS.filter((o) => o.key !== def.key && (slots[o.key].did || slots[o.key].area)).map((o) => ({
+            name: o.name,
+            slot: slots[o.key],
+          }))}
+        />
       ))}
 
       <Section
@@ -175,18 +184,54 @@ function SlotCard({
   def,
   slot,
   onPatch,
+  sources,
 }: {
   def: (typeof SLOTS)[number];
   slot: Slot;
   onPatch: (p: Partial<Slot>) => Promise<void>;
+  sources: { name: string; slot: Slot }[];
 }) {
   const planned = [slot.planned_area, slot.planned_task].filter(Boolean).join(" · ");
+
+  function copyFrom(name: string) {
+    const src = sources.find((x) => x.name === name)?.slot;
+    if (!src) return;
+    if ((slot.did || slot.proof || slot.next) && !confirm(`Replace what is in ${def.name} with ${name}?`)) return;
+    void tracked(
+      onPatch({
+        area: src.area || src.planned_area,
+        did: src.did,
+        proof: src.proof,
+        proof_label: src.proof_label,
+        next: src.next,
+        status: src.status,
+      }),
+    );
+  }
   return (
     <section className={`card p-4 sm:p-5 ${slot.status === "done" ? "ring-1 ring-accent/30" : ""}`}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
         <h2 className="h2">{def.name}</h2>
         <span className="text-sm">{def.time}{def.light && " · light"}</span>
-        {planned && <span className="text-sm text-muted">Plan: {planned}</span>}
+        {planned && (
+          <span className="text-sm text-muted">
+            Plan: {planned}
+            {slot.planned_by === "ai" && <b className="text-accent text-[10px] ml-1" title="Planned by Claude">AI</b>}
+          </span>
+        )}
+        {sources.length > 0 && (
+          <select
+            className="text-xs bg-transparent border border-line rounded-md px-1 py-0.5 text-muted"
+            value=""
+            onChange={(e) => copyFrom(e.target.value)}
+            title="Copy area, did, proof and next from another slot"
+          >
+            <option value="">⧉ Copy from…</option>
+            {sources.map((x) => (
+              <option key={x.name} value={x.name}>{x.name}</option>
+            ))}
+          </select>
+        )}
         <div className="ml-auto">
           <Chips options={STATUS} labels={STATUS_LABEL} value={slot.status} onChange={(v) => void tracked(onPatch({ status: v ?? "open" }))} />
         </div>
